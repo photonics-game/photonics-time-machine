@@ -26,6 +26,7 @@ TM.createLocalStore = (db, uid, latency = 40) => ({
     for (const [k, v] of Object.entries(patch)) { const parts = k.split("."); let o = next; for (let i = 0; i < parts.length - 1; i++) { if (!o[parts[i]] || typeof o[parts[i]] !== "object") o[parts[i]] = {}; o = o[parts[i]]; } o[parts[parts.length - 1]] = clone(v); }
     db.write(p, next);
   },
+  getCol: async p => { await wait(latency); const out = []; for (const [k, v] of db.docs) if (parentOf(k) === p) out.push({ id: k.split("/").pop(), ...clone(v) }); return out; },
   watchDoc: (p, cb) => { let t; const s = { type: "doc", path: p, fire: () => { clearTimeout(t); t = setTimeout(() => cb(clone(db.docs.get(p) ?? null)), latency / 2); } }; db.subs.add(s); s.fire(); return () => db.subs.delete(s); },
   watchCol: (p, cb) => { let t; const s = { type: "col", path: p, fire: () => { clearTimeout(t); t = setTimeout(() => { const out = []; for (const [k, v] of db.docs) if (parentOf(k) === p) out.push({ id: k.split("/").pop(), ...clone(v) }); cb(out); }, latency / 2); } }; db.subs.add(s); s.fire(); return () => db.subs.delete(s); }
 });

@@ -14,12 +14,20 @@ export async function createFirebaseStore(cfg) {
   const cred = await A.signInAnonymously(auth);
   const uid = cred.user.uid;
   const ref = p => F.doc(db, p);
+  const rows = qs => qs.docs.map(d => ({ id: d.id, ...d.data() }));
+  /* 即時監聽出錯（斷線、權限暫時失敗）後，3 秒後自動重新監聽，不會永久停住 */
+  const keep = (start, onErr) => {
+    let stop = null, closed = false;
+    const go = () => { stop = start(e => { console.error(e); onErr && onErr(e); if (!closed) setTimeout(() => { if (!closed) go(); }, 3000); }); };
+    go(); return () => { closed = true; stop && stop(); };
+  };
   return {
     uid, kind: "firebase",
     get: async p => { const s = await F.getDoc(ref(p)); return s.exists() ? s.data() : null; },
     set: (p, d, merge) => F.setDoc(ref(p), d, merge ? { merge: true } : {}),
     update: (p, patch) => F.updateDoc(ref(p), patch),
-    watchDoc: (p, cb, onErr) => F.onSnapshot(ref(p), s => cb(s.exists() ? s.data() : null), e => { console.error(e); onErr && onErr(e); }),
-    watchCol: (p, cb, onErr) => F.onSnapshot(F.collection(db, p), qs => cb(qs.docs.map(d => ({ id: d.id, ...d.data() }))), e => { console.error(e); onErr && onErr(e); })
+    getCol: async p => rows(await F.getDocs(F.collection(db, p))),
+    watchDoc: (p, cb, onErr) => keep(err => F.onSnapshot(ref(p), s => cb(s.exists() ? s.data() : null), err), onErr),
+    watchCol: (p, cb, onErr) => keep(err => F.onSnapshot(F.collection(db, p), qs => cb(rows(qs)), err), onErr)
   };
 }

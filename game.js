@@ -84,12 +84,15 @@ TM.mountHost = (root, store, gid, opts = {}) => {
     store.set(pa.sum, patch, true).catch(() => {});
   }
 
+  /* 鎖定、快轉前直接重讀一次玩家名單，不只靠即時監聽 */
+  async function fresh() { if (store.getCol) S.players = await store.getCol(pa.players); }
   const act = {
     async start() { await setGame({ phase: "open", round: 0, done: 0 }); },
     async lock() {
       const g = S.game, r = g.round;
       await setGame({ phase: "locked" });
       await new Promise(res => setTimeout(res, opts.lockDelay ?? 1500)); /* 等最後幾秒的修改送達 */
+      await fresh();
       const ps = active(S.players, S.game).filter(p => (p.joinedRound ?? 0) <= r);
       const snap = {}; for (const p of ps) snap[p.id] = p.allocs && p.allocs[r] !== undefined ? TM.cleanT(p.allocs[r]) : null;
       const sumNext = { ...S.sum, frozen: { ...(S.sum.frozen || {}), [r]: snap } };
@@ -98,6 +101,7 @@ TM.mountHost = (root, store, gid, opts = {}) => {
     },
     async advance() {
       const g = S.game, r = g.round, done = r + 1;
+      await fresh();
       const ranking = computeRanking(active(S.players, g), S.sum, done);
       await store.set(pa.sum, { rankings: { [done]: ranking } }, true);
       await setGame(done < TM.ROUNDS ? { phase: "open", round: done, done } : { phase: "final", round: TM.ROUNDS - 1, done });

@@ -85,7 +85,10 @@ TM.simulate = (allocs, joined, done) => {
 TM.effAllocs = (uid, summary, own, upto) => {
   const out = {}; const fr = (summary && summary.frozen) || {};
   for (let r = 0; r < TM.ROUNDS; r++) {
-    if (r < upto && fr[r]) out[r] = Object.prototype.hasOwnProperty.call(fr[r], uid) ? fr[r][uid] : null;
+    /* 快照裡沒有這個人（主持人當時沒收到他的資料）就用他自己存的配置，不要直接變現金 */
+    if (r < upto && fr[r] && Object.prototype.hasOwnProperty.call(fr[r], uid)) out[r] = fr[r][uid];
+    else if (own && own[r] !== undefined) out[r] = own[r];
+    else if (r < upto && fr[r]) out[r] = null;
     else if (own && own[r] !== undefined) out[r] = own[r];
   }
   return out;
