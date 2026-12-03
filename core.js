@@ -281,8 +281,18 @@ TM.revealLine = (a, b, dist) => {
   const { best, top } = TM.reveal(a, b, dist), span = b - a === 1 ? "這五年" : `這 ${(b - a) * 5} 年`;
   if (!top || top.share <= 0) return `${span}最賺的是<b>${TM.META[best.k].cat}</b>（${coName(best.k)} ${TM.xfmt(best.m)}）。`;
   const pct = s => `${Math.round(s * 100)}%`;
-  if (top.k === best.k) return `${TM.YEAR[a]} 年全班最多錢押在<b>${TM.META[top.k].cat}</b>（${pct(top.share)}），${coName(top.k)}${span} <b class="tnum tm-up">${TM.xfmt(top.m)}</b>，剛好是最賺的。`;
+  if (top.k === best.k) return `${TM.YEAR[a]} 年全班最多錢押在<b>${TM.META[top.k].cat}</b>（${pct(top.share)}），${coName(top.k)}${span} <b class="tnum tm-up">${TM.xfmt(top.m)}</b>，剛好是最賺的。${TM.hindsight(a, b, dist) ? `<br>${TM.hindsight(a, b, dist)}` : ""}`;
   return `${TM.YEAR[a]} 年全班最多錢押在<b>${TM.META[top.k].cat}</b>（${pct(top.share)}），${coName(top.k)}${span} <b class="tnum ${top.m >= 1 ? "tm-up" : "tm-down"}">${TM.xfmt(top.m)}</b>。最賺的其實是<b>${TM.META[best.k].cat}</b>（${coName(best.k)} <b class="tnum tm-up">${TM.xfmt(best.m)}</b>），全班只押了 ${pct(best.share)}。`;
+};
+/* 後見之明提醒：全班最愛剛好是贏家、而且它不是 2006 熱門產業時，點出「是不是因為知道結果才押」，
+   免得揭曉變成「大家都押對了」而失去核心訊息。其他情況回傳空字串 */
+TM.hindsight = (a, b, dist) => {
+  const { best, top } = TM.reveal(a, b, dist), hot = TM.CATS.filter(c => c.hot);
+  if (!top || top.share <= 0 || top.k !== best.k || top.k === "cash" || TM.META[top.k].hot || !hot.length) return "";
+  const q = `是因為知道後來的結果，才押${TM.META[top.k].cat}嗎？`;
+  if (a > 0) return q; /* 2011 年以後的輪次不再拿 2006 年的熱門產業對照 */
+  const span = b - a === 1 ? "這五年" : `這 ${(b - a) * 5} 年`, ms = hot.map(c => TM.spanMult(c.key, a, b));
+  return `${q}2006 年當時大家最看好的是 ${hot.map(c => c.cat).join("、")}，${span}分別 ${ms.map(m => `<b class="tnum ${m >= 1 ? "tm-up" : "tm-down"}">${TM.xfmt(m)}</b>`).join("、")}。`;
 };
 /* 對照 2006 年的主流看法：不管這間教室怎麼押，都提醒當年大家看好的是哪些產業 */
 TM.consensusLine = (a, b) => {

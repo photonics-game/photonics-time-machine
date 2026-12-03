@@ -307,7 +307,7 @@ TM.mountPlayer = (root, store, gid, opts = {}) => {
     /* 按鈕放在揭曉和你的錢後面：先看完結果才往下一輪 */
     const next = g.phase === "open" || g.phase === "final" ? `<div class="mt-5"><button type="button" data-reveal-go class="${ui.BTN} h-14 w-full bg-brand text-lg text-white hover:bg-brand-hover">${g.phase === "final" ? "看 20 年總結果" : `開始 ${TM.YEAR[g.round]} 年分配`}</button></div>` : "";
     return ui.card(`<div data-warp-box class="flex flex-wrap items-end gap-x-3 gap-y-1"><h2 class="text-[40px] font-black leading-none tracking-tight">${TM.warpYear(`${pre}-w${g.epoch}-${g.done}`, TM.YEAR[r], TM.YEAR[r + 1])}<span class="ml-1 text-xl font-bold">年</span></h2><p class="pb-1 text-lg font-bold">${TM.ERA_DASH[r]} 揭曉</p><span class="warpline w-16 basis-full"></span></div>
-      <p class="mt-4 text-lg font-semibold leading-snug">${TM.takeawayText(r, r + 1, d)}</p><div class="mt-4">${TM.revealTable(r, r + 1, d, "base", w)}</div>${me}${next}
+      <p class="mt-4 text-lg font-semibold leading-snug">${TM.takeawayText(r, r + 1, d)}</p>${TM.hindsight(r, r + 1, d) ? `<p class="mt-2 text-base leading-snug">${TM.hindsight(r, r + 1, d)}</p>` : ""}<div class="mt-4">${TM.revealTable(r, r + 1, d, "base", w)}</div>${me}${next}
       <details class="mt-4 border-t border-line pt-2"><summary class="flex min-h-[44px] cursor-pointer items-center text-base font-semibold">看走勢圖和每家細節</summary><div class="pt-2">${detail}</div></details>`);
   }
   function allocHTML() {
@@ -387,10 +387,10 @@ TM.mountPlayer = (root, store, gid, opts = {}) => {
     if (w0) { const span = `${(4 - j) * 5} 年後`, bets = TM.KEYS.filter(k => (w0[k] || 0) > 0.005).sort((a, b) => w0[b] - w0[a]);
       if (!bets.length) lesson = `你 ${TM.YEAR[j]} 年全部放現金，${span} ${TM.xfmt(TM.spanMult("cash", j, 4))}。`;
       else { const k = bets[0], m = TM.spanMult(k, j, 4), best = TM.reveal(j, 4, null).best.k;
-        lesson = `你 ${TM.YEAR[j]} 年押最多的是<b>${TM.META[k].cat}</b>（${Math.round(w0[k] * 100)}%），${span} <b class="tnum ${m >= 1 ? "tm-up" : "tm-down"}">${TM.xfmt(m)}</b>${TM.META[k].hot ? "，它正是 2006 年的熱門產業。" : k === best ? "，剛好是最賺的。" : "。"}`; } }
+        lesson = `你 ${TM.YEAR[j]} 年押最多的是<b>${TM.META[k].cat}</b>（${Math.round(w0[k] * 100)}%），${span} <b class="tnum ${m >= 1 ? "tm-up" : "tm-down"}">${TM.xfmt(m)}</b>${TM.META[k].hot ? "，它正是 2006 年的熱門產業。" : k === best ? "，剛好是最賺的。但 2006 年的你，真的會這樣押嗎？" : "。"}`; } }
     /* 先揭曉產業（核心訊息），接著「當初會這樣押嗎」，個人成績放第三 */
     return `<div class="space-y-5">` + ui.card(`<div data-warp-box><h1 class="text-[56px] font-black leading-none tracking-tight">${TM.warpYear(`${pre}-wf${S.game.epoch}`, TM.YEAR[3], TM.YEAR[4])}<span class="ml-1 text-2xl font-bold">年</span></h1><span class="warpline mt-3 w-16"></span><p class="mt-3 text-xl font-bold">${(4 - j) * 5} 年後揭曉</p></div>
-      <p class="mt-4 text-lg font-semibold leading-snug">${TM.takeawayText(j, 4, d0)}</p><div class="mt-4">${TM.revealTable(j, 4, d0, "base", w0)}</div>`)
+      <p class="mt-4 text-lg font-semibold leading-snug">${TM.takeawayText(j, 4, d0)}</p>${TM.hindsight(j, 4, d0) ? `<p class="mt-2 text-base leading-snug">${TM.hindsight(j, 4, d0)}</p>` : ""}<div class="mt-4">${TM.revealTable(j, 4, d0, "base", w0)}</div>`)
       + ui.card(ui.head(d0 ? "但 2006 年你會這樣押嗎？" : "如果當初⋯", "一次買進，之後都不動") + `<table class="w-full border-collapse text-base"><thead><tr class="border-b border-line text-sm text-ink2"><th class="py-2 pl-2 text-left font-medium">如果當初</th>${d0 ? `<th class="whitespace-nowrap py-2 pr-3 text-right font-medium">全班押</th>` : ""}<th class="py-2 pr-2 text-right font-medium">20 年後</th></tr></thead><tbody>${opts2.map(o => `<tr class="border-b border-line ${o.me ? "bg-mist font-semibold" : ""}"><td class="py-2.5 pl-2">${o.l}</td>${d0 ? `<td class="py-2.5 pr-3 text-right tnum text-ink2">${o.me ? "" : share(o)}</td>` : ""}<td class="py-2.5 pr-2 text-right tnum whitespace-nowrap">${TM.wan(o.v)}<span class="block text-sm text-ink2">${TM.xfmt(o.v / TM.START)}</span></td></tr>`).join("")}</tbody></table>`)
       + ui.card(`<p class="text-base text-ink2">${TM.YEAR[j]} 年初 → 2025 年底，你的 10 萬元變成</p>
       <p class="mt-1 text-[48px] font-black leading-none tracking-tight tnum" data-count-id="${pre}-cuf${S.game.epoch}" data-count-from="${TM.START}" data-count-to="${fin}">${TM.wan(fin)}</p>
@@ -550,8 +550,10 @@ TM.mountBoard = (root, store, gid, opts = {}) => {
     return render([{ id: "hd", key: [sum.pred && sum.pred.n], html: () => head("2026 → 2031，全班看好哪裡？", `${(sum.pred && sum.pred.n) || 0} 人送出`) }, { id: "pred", key: hashOf(sum.pred), html: () => ui.card(sum.pred && sum.pred.n ? `<div class="text-lg">${barsHTML(TM.PKEYS.map(k => [k, sum.pred.agg[k] || 0]).sort((a, b) => b[1] - a[1]), Math.max(...TM.PKEYS.map(k => sum.pred.agg[k] || 0)) || 1)}</div>` : `<p class="text-ink2">還沒有人送出。</p>`) }]);
     /* 結尾第一句：全班最愛 vs 實際贏家，投影最大字 */
     function takeaway(a, b, last) {
-      const [l1, l2] = TM.takeaway(a, b, sum.dist && sum.dist[a]), big = last ? "text-5xl lg:text-6xl" : "text-4xl lg:text-5xl";
-      return `<section class="border-y-2 border-ink ${last ? "py-10" : "py-6"}"><p class="${big} font-black leading-tight tracking-tight">${l1}${l2 ? "；" : "。"}</p>${l2 ? `<p class="mt-3 ${big} font-black leading-tight tracking-tight">${l2}。</p>` : ""}${last ? `<p class="mt-6 text-2xl text-ink2">2006 年看起來理所當然的選擇，20 年後不一定是贏家。</p>` : ""}</section>`;
+      const dd = sum.dist && sum.dist[a], [l1, l2] = TM.takeaway(a, b, dd), big = last ? "text-5xl lg:text-6xl" : "text-4xl lg:text-5xl", hs = TM.hindsight(a, b, dd);
+      /* 全班剛好押中贏家時，改用後見之明提醒，不然結論會變成「大家都押對了」 */
+      const sub = hs ? `<p class="${last ? "mt-6 text-3xl" : "mt-4 text-2xl"} font-semibold leading-snug">${hs}</p>` : last ? `<p class="mt-6 text-2xl text-ink2">2006 年看起來理所當然的選擇，20 年後不一定是贏家。</p>` : "";
+      return `<section class="border-y-2 border-ink ${last ? "py-10" : "py-6"}"><p class="${big} font-black leading-tight tracking-tight">${l1}${l2 ? "；" : "。"}</p>${l2 ? `<p class="mt-3 ${big} font-black leading-tight tracking-tight">${l2}。</p>` : ""}${sub}</section>`;
     }
     /* 前三名頒獎台：第一名在中間、最高 */
     function podium() {
