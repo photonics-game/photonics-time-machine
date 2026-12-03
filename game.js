@@ -194,7 +194,7 @@ TM.mountHost = (root, store, gid, opts = {}) => {
     const ps = active(S.players, g), pr = primary();
     const nLock = g.phase === "open" ? ps.filter(p => lockedIn(p, g.round)).length : null;
     const undoable = g.phase !== "lobby";
-    const ctl = () => ui.card(`<div class="flex flex-wrap items-center justify-between gap-3"><div><p class="text-sm text-ink2">目前狀態</p><p class="text-2xl font-black tracking-tight">${phaseText(g)}</p></div><div class="text-right"><p class="text-sm text-ink2">${nLock === null ? "已加入" : "已鎖定 / 已加入"}</p><p class="text-2xl font-black tnum">${nLock === null ? `${ps.length} 人` : `${nLock} / ${ps.length} 人`}</p></div></div>
+    const ctl = () => ui.card(`<div class="flex flex-wrap items-center justify-between gap-3"><div><p class="text-sm text-ink2">目前狀態</p><p class="text-2xl font-black tracking-tight">${phaseText(g)}</p></div><div class="ml-auto text-right"><p class="text-sm text-ink2">${nLock === null ? "已加入" : "已鎖定 / 已加入"}</p><p class="text-2xl font-black tnum">${nLock === null ? `${ps.length} 人` : `${nLock} / ${ps.length} 人`}</p></div></div>
       <div class="mt-4">${stepsHTML()}</div>
       <div class="mt-6">${pr.act ? `<button type="button" data-run="${pr.act}" class="${ui.BTN} h-14 w-full bg-brand text-lg text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:bg-mist disabled:text-ink2" ${pr.disabled || S.busy ? "disabled" : ""}>${S.busy ? "處理中…" : pr.label}</button>` : ""}<p class="${pr.act ? "mt-2 text-ink2" : "rounded-lg bg-mist p-4 font-semibold"} text-base">${pr.hint}</p></div>
       ${S.err ? `<p class="mt-3 rounded-lg border border-up bg-white p-3 text-base text-up" role="alert">${esc(S.err)}</p>` : ""}
@@ -358,7 +358,7 @@ TM.mountPlayer = (root, store, gid, opts = {}) => {
       const m = r >= joined() ? (TM.simulate(TM.effAllocs(uid, S.sum, own(), r + 1), joined(), r).starts[r] || {}) : {}, mx = items.length ? m[items[0]] : 0;
       const bets = items.filter(k => k !== "cash"), bx = bets.length ? m[bets[0]] : 0;
       const myTop = bets.filter(k => Math.abs(m[k] - bx) < 1).map(k => `<b>${TM.META[k].cat}</b>`);
-      line = `全班最多錢押在<b>${TM.META[topK].cat}</b>（${((d[topK] || 0) * 100).toFixed(0)}%）${myTop.length ? `，你押最多的是${myTop.join("和")}` : ""}。`; }
+      line = TM.sp(`全班最多錢押在<b>${TM.META[topK].cat}</b>（${((d[topK] || 0) * 100).toFixed(0)}%）${myTop.length ? `，你押最多的是${myTop.join("和")}` : ""}。`); }
     return `<div class="space-y-5">` + ui.card(`<div class="rounded-lg bg-mist p-4"><p class="text-lg font-bold">已鎖定・${TM.YEAR[r]} 年的配置</p><p class="text-base text-ink2">五年後揭曉，先聽台上怎麼說。</p></div>
       <h2 class="mt-5 text-xl font-bold">你的配置</h2>${mineHTML}`)
       + ui.card(ui.head("全班押在哪", d ? `${(sum.distN || {})[r] || 0} 人` : "統計中…") + (d ? TM.distBar(d) + `<p class="mt-4 border-t border-line pt-3 text-base">${line}</p>` : `<p class="text-ink2">主持人鎖定後幾秒內會出現。</p>`)) + `</div>`;
@@ -387,7 +387,7 @@ TM.mountPlayer = (root, store, gid, opts = {}) => {
     if (w0) { const span = `${(4 - j) * 5} 年後`, bets = TM.KEYS.filter(k => (w0[k] || 0) > 0.005).sort((a, b) => w0[b] - w0[a]);
       if (!bets.length) lesson = `你 ${TM.YEAR[j]} 年全部放現金，${span} ${TM.xfmt(TM.spanMult("cash", j, 4))}。`;
       else { const k = bets[0], m = TM.spanMult(k, j, 4), best = TM.reveal(j, 4, null).best.k;
-        lesson = `你 ${TM.YEAR[j]} 年押最多的是<b>${TM.META[k].cat}</b>（${Math.round(w0[k] * 100)}%），${span} <b class="tnum ${m >= 1 ? "tm-up" : "tm-down"}">${TM.xfmt(m)}</b>${TM.META[k].hot ? "，它正是 2006 年的熱門產業。" : k === best ? "，剛好是最賺的。但 2006 年的你，真的會這樣押嗎？" : "。"}`; } }
+        lesson = TM.sp(`你 ${TM.YEAR[j]} 年押最多的是<b>${TM.META[k].cat}</b>（${Math.round(w0[k] * 100)}%），${span} <b class="tnum ${m >= 1 ? "tm-up" : "tm-down"}">${TM.xfmt(m)}</b>${TM.META[k].hot ? "，它正是 2006 年的熱門產業。" : k === best ? "，剛好是最賺的。但 2006 年的你，真的會這樣押嗎？" : "。"}`); } }
     /* 先揭曉產業（核心訊息），接著「當初會這樣押嗎」，個人成績放第三 */
     return `<div class="space-y-5">` + ui.card(`<div data-warp-box><h1 class="text-[56px] font-black leading-none tracking-tight">${TM.warpYear(`${pre}-wf${S.game.epoch}`, TM.YEAR[3], TM.YEAR[4])}<span class="ml-1 text-2xl font-bold">年</span></h1><span class="warpline mt-3 w-16"></span><p class="mt-3 text-xl font-bold">${(4 - j) * 5} 年後揭曉</p></div>
       <p class="mt-4 text-lg font-semibold leading-snug">${TM.takeawayText(j, 4, d0)}</p>${TM.hindsight(j, 4, d0) ? `<p class="mt-2 text-base leading-snug">${TM.hindsight(j, 4, d0)}</p>` : ""}<div class="mt-4">${TM.revealTable(j, 4, d0, "base", w0)}</div>`)
@@ -404,7 +404,7 @@ TM.mountPlayer = (root, store, gid, opts = {}) => {
     const pr = S.sum && S.sum.pred;
     return `<div class="space-y-5">` + ui.card(`<h1 class="text-2xl font-black tracking-tight">2026 → 2031，你看好哪裡？</h1><p class="mt-2 text-base text-ink2">每人重新拿 10 萬元，押產業就好，多了「光通訊」。送出後才會看到全班的預測。</p>
       <div class="mt-4 border-t border-line">${rows}</div><div class="mt-4 flex flex-wrap gap-2"><button type="button" data-ppreset="even" class="inline-flex h-11 items-center rounded-lg border border-line bg-white px-4 text-base hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">五家平均</button><button type="button" data-ppreset="clear" class="inline-flex h-11 items-center rounded-lg border border-line bg-white px-4 text-base hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">清空</button></div>
-      ${S.predErr ? `<p class="mt-3 text-base text-up" role="alert">${S.predErr}</p>` : ""}<div class="mt-4 flex flex-wrap items-center gap-3">${ui.primary(S.predBusy ? "送出中…" : same ? "已送出" : sent ? "送出修改" : "送出預測", `data-submit-pred ${sum === 10 && !same && !S.predBusy ? "" : "disabled"}`)}<span class="text-base text-ink2">${sum === 10 ? "" : `已分配 ${sum * 10}%，要剛好 100% 才能送出`}</span></div>`)
+      ${S.predErr ? `<p class="mt-3 text-base text-up" role="alert">${S.predErr}</p>` : ""}<div class="mt-4 flex flex-wrap items-center gap-3">${ui.primary(S.predBusy ? "送出中…" : same ? "已送出" : sent ? "送出修改" : "送出預測", `data-submit-pred ${sum === 10 && !same && !S.predBusy ? "" : "disabled"}`)}<span class="text-base text-ink2">${sum !== 10 ? `已分配 ${sum * 10}%，要剛好 100% 才能送出` : same ? "想改的話，調整後再按一次送出。" : ""}</span></div>`)
       + (sent && pr && pr.n ? ui.card(ui.head("全班的 2031 預測", `${pr.n} 人送出`) + barsHTML(TM.PKEYS.map(k => [k, pr.agg[k] || 0]).sort((a, b) => b[1] - a[1]), Math.max(...TM.PKEYS.map(k => pr.agg[k] || 0)) || 1)) : "") + `</div>`;
   }
 

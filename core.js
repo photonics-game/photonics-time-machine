@@ -48,7 +48,8 @@ TM.yearOf = i => Math.floor((2005 * 12 + 11 + i) / 12);
 /* ===== 格式 ===== */
 const MINUS = "−"; TM.MINUS = MINUS;
 TM.esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-TM.wan = x => x >= 1e4 ? `${(Math.round(x / 1e3) / 10).toLocaleString("zh-TW", { minimumFractionDigits: 0, maximumFractionDigits: 1 })} 萬` : `${Math.round(x).toLocaleString("zh-TW")} 元`;
+/* 1,000 元以上一律用「萬」（例如 0.5 萬），同一張表不會「萬」「元」混用 */
+TM.wan = x => x >= 1e3 ? `${(Math.round(x / 1e3) / 10).toLocaleString("zh-TW", { minimumFractionDigits: 0, maximumFractionDigits: 1 })} 萬` : `${Math.round(x).toLocaleString("zh-TW")} 元`;
 TM.pct = m => { const p = (m - 1) * 100, a = Math.abs(p); const s = a >= 100 ? Math.round(a).toLocaleString("zh-TW") : a.toFixed(a < 10 ? 1 : 0); return (p >= 0 ? "+" : MINUS) + s + "%"; };
 TM.chg = m => `<span class="${m >= 1 ? "tm-up" : "tm-down"} font-semibold tnum whitespace-nowrap">${m >= 1 ? "▲" : "▼"} ${TM.pct(m)}</span>`;
 TM.xfmt = m => "×" + (m >= 10 ? m.toFixed(0) : m.toFixed(2));
@@ -308,6 +309,10 @@ TM.takeaway = (a, b, dist) => {
   if (top && top.share > 0) return [`全班最愛的${nm(top)} ${x(top)}，剛好最賺`, hotWorst && hotWorst.k !== top.k ? `2006 年熱門的${nm(hotWorst)} ${x(hotWorst)}` : ""];
   return [`最賺的${nm(best)} ${x(best)}`, hotWorst ? `2006 年熱門的${nm(hotWorst)} ${x(hotWorst)}` : ""];
 };
+/* 中文和英文字母之間補空格（例如「押最多的是 LED」），標籤（<b> 等）不影響判斷；重複套用結果不變 */
+TM.sp = s => String(s).replace(/([一-鿿])((?:<[^>]+>)*)([A-Za-z])/g, "$1 $2$3").replace(/([A-Za-z])((?:<\/?[^>]+>)*)([一-鿿])/g, "$1$2 $3");
+{ const rl = TM.revealLine, hs = TM.hindsight, tk = TM.takeaway;
+  TM.revealLine = (...a) => TM.sp(rl(...a)); TM.hindsight = (...a) => TM.sp(hs(...a)); TM.takeaway = (...a) => tk(...a).map(s => s && TM.sp(s)); }
 TM.takeawayText = (a, b, dist) => { const [l1, l2] = TM.takeaway(a, b, dist); return l2 ? `${l1}；${l2}。` : `${l1}。`; };
 /* size：base（手機、控制台）或 lg（大螢幕）；mine：你在第 a 輪的配置比例（選填） */
 TM.revealTable = (a, b, dist, size = "base", mine = null) => {
