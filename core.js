@@ -98,6 +98,9 @@ TM.spanMult = (k, a, b) => { let m = 1; for (let r = a; r < b; r++) m *= TM.mult
 /* 名次：同分同名次（1、1、1、4…） */
 TM.ranks = list => { const out = []; list.forEach((p, i) => { out[i] = i > 0 && p.v === list[i - 1].v ? out[i - 1] : i + 1; }); return out; };
 TM.rankLabel = (list, i) => { const rs = TM.ranks(list), n = rs[i], tie = list.some((p, j) => j !== i && rs[j] === n); return `${tie ? "並列" : ""}第 ${n} 名`; };
+/* 前 N 名依名次分組，並列的人全部放進同一組：[{ rank, v, ps: [...] }] */
+TM.topGroups = (list, maxRank = 3) => { const rs = TM.ranks(list), out = []; list.forEach((p, i) => { if (rs[i] > maxRank) return; const last = out[out.length - 1]; if (last && last.rank === rs[i]) last.ps.push(p); else out.push({ rank: rs[i], v: p.v, ps: [p] }); }); return out; };
+TM.groupLabel = g => `${g.ps.length > 1 ? "並列" : ""}第 ${g.rank} 名`;
 TM.distOf = list => { const agg = Object.fromEntries(TM.AKEYS.map(k => [k, 0])); if (!list.length) return agg; for (const w of list) for (const k in w) if (k in agg) agg[k] += w[k] / list.length; return agg; };
 
 /* ===== 樣式（圖表、色票） ===== */

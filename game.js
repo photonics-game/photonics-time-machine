@@ -158,7 +158,8 @@ TM.mountHost = (root, store, gid, opts = {}) => {
   function top3Card(done) {
     const list = (S.sum && S.sum.rankings && S.sum.rankings[done]) || [];
     if (!list.length) return "";
-    const top = list.slice(0, 3).map((p, i) => `<li class="flex items-end justify-between gap-4 border-b border-line py-3 last:border-0"><span class="min-w-0"><span class="block text-sm text-ink2 tnum">${TM.rankLabel(list, i)}</span><b class="block truncate text-[28px] font-black leading-tight tracking-tight">${esc(p.n)}</b></span><span class="shrink-0 text-2xl font-bold tnum">${TM.wan(p.v)}</span></li>`).join("");
+    /* 並列的人全部列出，不會因為只取三個而漏唸 */
+    const top = TM.topGroups(list).map(g => `<li class="flex items-end justify-between gap-4 border-b border-line py-3 last:border-0"><span class="min-w-0"><span class="block text-sm text-ink2 tnum">${TM.groupLabel(g)}${g.ps.length > 1 ? `（${g.ps.length} 人）` : ""}</span><b class="block break-words ${g.ps.length > 1 ? "text-2xl" : "text-[28px]"} font-black leading-tight tracking-tight">${g.ps.map(p => esc(p.n)).join("、")}</b></span><span class="shrink-0 text-2xl font-bold tnum">${TM.wan(g.v)}</span></li>`).join("");
     return ui.card(ui.head(done === 4 ? "最後前三名" : `${TM.ERA_DASH[done - 1]} 前三名`, "先唸這個") + `<ol>${top}</ol>`);
   }
   function rankCard(done) {
@@ -273,7 +274,7 @@ TM.mountPlayer = (root, store, gid, opts = {}) => {
     const g = S.game, prev = (S.me && S.me.name) || "";
     const late = g.phase === "final" || g.phase === "predict";
     return ui.card(`<h1 class="text-[32px] font-black tracking-tight">加入光電時光機</h1>
-      <p class="mt-3 text-base text-ink2">${late ? "遊戲已經結束，加入後可以看排行榜${g.phase === 'predict' ? '並參加 2031 預測' : ''}。" : g.phase === "lobby" ? "輸入暱稱，等主持人開始遊戲。" : `遊戲進行中，加入後從第 ${g.round + 1} 輪拿 10 萬元開始。`}</p>
+      <p class="mt-3 text-base text-ink2">${late ? `遊戲已經結束，加入後可以看排行榜${g.phase === "predict" ? "並參加 2031 預測" : ""}。` : g.phase === "lobby" ? "輸入暱稱，等主持人開始遊戲。" : `遊戲進行中，加入後從第 ${g.round + 1} 輪拿 10 萬元開始。`}</p>
       <form data-form="join" class="mt-5 space-y-3"><label for="${pre}-name" class="block text-base font-semibold">暱稱（排行榜會顯示）</label>
       <input id="${pre}-name" name="name" maxlength="16" autocomplete="off" value="${esc(S.nameDraft || prev)}" class="h-12 w-full rounded-lg border border-line bg-white px-4 text-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand" placeholder="例如：光速小王">
       ${S.joinErr ? `<p class="text-base text-up">${esc(S.joinErr)}</p>` : ""}
@@ -555,8 +556,11 @@ TM.mountBoard = (root, store, gid, opts = {}) => {
     /* 前三名頒獎台：第一名在中間、最高 */
     function podium() {
       const list = (sum.rankings && sum.rankings[4]) || []; if (!list.length) return "";
-      const rs = TM.ranks(list), hs = { 1: "h-48", 2: "h-32" }, order = [1, 0, 2].filter(i => list[i]);
-      return `<section class="py-10"><h2 class="mb-8 text-4xl font-bold">最後前三名</h2><ol class="grid grid-cols-3 items-end gap-6">${order.map(i => `<li class="min-w-0 text-center"><p class="truncate text-4xl font-black tracking-tight">${esc(list[i].n)}</p><p class="mt-2 text-2xl font-semibold tnum">${TM.wan(list[i].v)}</p><div class="mt-4 grid ${hs[rs[i]] || "h-24"} place-items-center rounded-t-lg ${rs[i] === 1 ? "bg-brand text-white" : "bg-mist text-ink"}"><span class="text-3xl font-black tnum">${TM.rankLabel(list, i)}</span></div></li>`).join("")}</ol></section>`;
+      /* 依名次分組：並列的人站同一格，人多時只投影前幾個名字＋「等 N 人」 */
+      const gs = TM.topGroups(list), hs = { 1: "h-48", 2: "h-32" }, order = [1, 0, 2].filter(i => gs[i]), MAXN = 4;
+      const names = g => g.ps.length === 1 ? `<p class="truncate text-4xl font-black tracking-tight">${esc(g.ps[0].n)}</p>`
+        : g.ps.slice(0, MAXN).map(p => `<p class="truncate text-2xl font-black leading-snug tracking-tight">${esc(p.n)}</p>`).join("") + (g.ps.length > MAXN ? `<p class="mt-1 text-xl text-ink2">等 ${g.ps.length} 人</p>` : "");
+      return `<section class="py-10"><h2 class="mb-8 text-4xl font-bold">最後前三名</h2><ol class="grid grid-cols-3 items-end gap-6">${order.map(i => { const g = gs[i]; return `<li class="min-w-0 text-center${g.rank === 1 && gs.length === 1 ? " col-start-2" : ""}">${names(g)}<p class="mt-2 text-2xl font-semibold tnum">${TM.wan(g.v)}</p><div class="mt-4 grid ${hs[g.rank] || "h-24"} place-items-center rounded-t-lg ${g.rank === 1 ? "bg-brand text-white" : "bg-mist text-ink"}"><span class="text-3xl font-black tnum">${TM.groupLabel(g)}</span></div></li>`; }).join("")}</ol></section>`;
     }
     /* 主角是「全班押注 vs 實際結果」，排名放旁邊 */
     function revealBlock(a, b) {
