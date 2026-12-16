@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>光電時光機：匯出遊戲紀錄</title>
+<style>
+body{font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;margin:32px;color:#1d1d1f;background:#faf8f3}
+h1{font-size:24px;margin:0 0 6px}p{color:#555;margin:4px 0}
+button{font:inherit;font-size:15px;padding:8px 16px;margin:12px 8px 12px 0;border-radius:8px;border:1px solid #1d1d1f;background:#1d1d1f;color:#fff;cursor:pointer}
+button.alt{background:#fff;color:#1d1d1f}
+table{border-collapse:collapse;font-size:14px;margin-top:12px;background:#fff}
+th,td{border:1px solid #ddd;padding:6px 10px;text-align:left;vertical-align:top;white-space:nowrap}
+th{background:#f0ece2}td.n{text-align:right;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div id="app"><p>連線中…</p></div>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script src="game.js"></script>
+<script type="module">
+import { createFirebaseStore } from "./firebase-store.js";
+const app = document.getElementById("app");
+const gid = (new URLSearchParams(location.search).get("g") || "").toUpperCase();
+const say = (t, d = "") => { app.innerHTML = `<h1>${t}</h1><p>${d}</p>`; };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ROUND_YEAR = ["2006", "2011", "2016", "2021"];
+const label = k => k === "cash" ? "現金" : k === "opt" ? "光通訊" : TM.coOf(k).name;
+const descAlloc = a => {
+  if (a === null) return "續抱";
+  if (a === undefined) return "";
+  const t = TM.cleanT(a) || {}; let s = 0;
+  const parts = Object.entries(t).filter(([, v]) => v > 0).map(([k, v]) => { s += v; return `${label(k)} ${v * 10}%`; });
+  if (s < 10) parts.push(`現金 ${(10 - s) * 10}%`);
+  return parts.join("、") || "全部現金";
+};
+const descPred = p => { const t = p && TM.cleanT(p, TM.PKEYS); return t ? Object.entries(t).filter(([, v]) => v > 0).map(([k, v]) => `${label(k)} ${v * 10}%`).join("、") : ""; };
+const money = v => Math.round(v);
+function download(name, text, type) {
+  const b = new Blob([text], { type }); const u = URL.createObjectURL(b);
+  const a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 1000);
+}
+if (!gid) say("網址少了遊戲代碼", "請在網址後面加上 ?g=遊戲代碼（就是控制台網址裡 g= 後面那串）。");
+else {
+  try {
+    const store = await createFirebaseStore(TM_FIREBASE), P = TM.paths(gid);
+    const [game, summary, players] = await Promise.all([store.get(P.game), store.get(P.sum), store.getCol(P.players)]);
+    if (!game) throw new Error("找不到這場遊戲，請確認遊戲代碼。");
+    const done = game.done || 0;
+    const act = players.filter(p => p.epoch === game.epoch && typeof p.name === "string");
+    const rows = act.map(p => {
+      const joined = p.joinedRound || 0;
+      const allocs = TM.effAllocs(p.id, summary, p.allocs || {}, done);
+      const sim = TM.simulate(allocs, joined, done);
+      const ends = []; for (let r = 0; r < TM.ROUNDS; r++) ends.push(sim.ends[r] ? money(Object.values(sim.ends[r]).reduce((x, y) => x + y, 0)) : "");
+      return { name: p.name, joined: ROUND_YEAR[joined] || "", allocs: ROUND_YEAR.map((_, r) => r < joined ? "" : descAlloc(allocs[r])), ends, total: money(sim.total), pred: descPred(p.pred) };
+    }).sort((a, b) => b.total - a.total);
+    rows.forEach((r, i) => r.rank = i > 0 && rows[i - 1].total === r.total ? rows[i - 1].rank : i + 1);
+    const head = ["名次", "名字", "加入年份", ...ROUND_YEAR.map(y => `${y} 配置`), ...ROUND_YEAR.map((y, r) => `${+y + 4} 年底金額`), "最終金額", "2031 預測"];
+    const body = rows.map(r => [r.rank, r.name, r.joined, ...r.allocs, ...r.ends, r.total, r.pred]);
+    const csv = "﻿" + [head, ...body].map(line => line.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    const raw = JSON.stringify({ exportedAt: new Date().toISOString(), gid, game, summary, players }, null, 2);
+    app.innerHTML = `<h1>遊戲 ${esc(gid)} 的紀錄</h1>
+      <p>玩家 ${rows.length} 人・已結算 ${done} 輪（共 ${TM.ROUNDS} 輪）・目前階段：${esc(game.phase)}</p>
+      <button id="csv">下載 Excel 用的 CSV</button><button id="json" class="alt">下載原始資料（JSON）</button>
+      <table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>
+      <tbody>${body.map(line => `<tr>${line.map((v, i) => `<td class="${typeof v === "number" ? "n" : ""}">${esc(typeof v === "number" && i > 2 ? v.toLocaleString() : v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    document.getElementById("csv").onclick = () => download(`光電時光機_${gid}.csv`, csv, "text/csv;charset=utf-8");
+    document.getElementById("json").onclick = () => download(`光電時光機_${gid}.json`, raw, "application/json");
+  } catch (e) { console.error(e); say("讀取失敗", esc(e.message || e)); }
+}
+</script>
+</body>
+</html>
