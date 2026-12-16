@@ -28,12 +28,12 @@ const say = (t, d = "") => { app.innerHTML = `<h1>${t}</h1><p>${d}</p>`; };
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const ROUND_YEAR = ["2006", "2011", "2016", "2021"];
 const label = k => k === "cash" ? "現金" : k === "opt" ? "光通訊" : TM.coOf(k).name;
-const descAlloc = a => {
-  if (a === null) return "續抱";
+const descAlloc = (a, first) => {
+  if (a === null) return first ? "全部現金（未分配）" : "續抱";
   if (a === undefined) return "";
   const t = TM.cleanT(a) || {}; let s = 0;
   const parts = Object.entries(t).filter(([, v]) => v > 0).map(([k, v]) => { s += v; return `${label(k)} ${v * 10}%`; });
-  if (s < 10) parts.push(`現金 ${(10 - s) * 10}%`);
+  if (s < 10) { const i = parts.findIndex(x => x.startsWith("現金 ")); const c = (t.cash || 0) + 10 - s; if (i >= 0) parts[i] = `現金 ${c * 10}%`; else parts.push(`現金 ${c * 10}%`); }
   return parts.join("、") || "全部現金";
 };
 const descPred = p => { const t = p && TM.cleanT(p, TM.PKEYS); return t ? Object.entries(t).filter(([, v]) => v > 0).map(([k, v]) => `${label(k)} ${v * 10}%`).join("、") : ""; };
@@ -56,7 +56,7 @@ else {
       const allocs = TM.effAllocs(p.id, summary, p.allocs || {}, done);
       const sim = TM.simulate(allocs, joined, done);
       const ends = []; for (let r = 0; r < TM.ROUNDS; r++) ends.push(sim.ends[r] ? money(Object.values(sim.ends[r]).reduce((x, y) => x + y, 0)) : "");
-      return { name: p.name, joined: ROUND_YEAR[joined] || "", allocs: ROUND_YEAR.map((_, r) => r < joined ? "" : descAlloc(allocs[r])), ends, total: money(sim.total), pred: descPred(p.pred) };
+      return { name: p.name, joined: ROUND_YEAR[joined] || "", allocs: ROUND_YEAR.map((_, r) => r < joined ? "" : descAlloc(allocs[r], r === joined)), ends, total: money(sim.total), pred: descPred(p.pred) };
     }).sort((a, b) => b.total - a.total);
     rows.forEach((r, i) => r.rank = i > 0 && rows[i - 1].total === r.total ? rows[i - 1].rank : i + 1);
     const head = ["名次", "名字", "加入年份", ...ROUND_YEAR.map(y => `${y} 配置`), ...ROUND_YEAR.map((y, r) => `${+y + 4} 年底金額`), "最終金額", "2031 預測"];
